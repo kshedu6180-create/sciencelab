@@ -1,0 +1,1616 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>의문의 요리 감식반 - 영양소 검출 과학 수사대</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700;900&display=swap');
+
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+
+        .font-jua {
+            font-family: 'Jua', sans-serif;
+        }
+
+        /* 실험 플레이트(4구 백색 자기 홈판) 및 음식 시료 스타일 */
+        .lab-plate-tray {
+            background: linear-gradient(145deg, #f8fafc 0%, #e2e8f0 60%, #cbd5e1 100%);
+            border: 3px solid #94a3b8;
+            box-shadow: inset 0 2px 6px rgba(255, 255, 255, 0.9), inset 0 -4px 10px rgba(100, 116, 139, 0.25), 0 12px 24px rgba(0, 0, 0, 0.35);
+        }
+
+        .plate-dropzone {
+            cursor: pointer;
+            transition: transform 0.2s ease, background-color 0.2s ease;
+        }
+
+        .plate-dropzone.plate-hover .sample-well {
+            border-color: #f59e0b;
+            transform: scale(1.06);
+            box-shadow: inset 0 4px 10px rgba(15, 23, 42, 0.22), 0 0 0 4px rgba(245, 158, 11, 0.45), 0 8px 18px rgba(245, 158, 11, 0.35);
+        }
+
+        .sample-well-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .sample-well {
+            position: relative;
+            background: radial-gradient(circle at 35% 30%, #ffffff 0%, #f1f5f9 58%, #cbd5e1 100%);
+            border: 3px solid #94a3b8;
+            border-radius: 9999px;
+            box-shadow: inset 0 6px 12px rgba(71, 85, 105, 0.28), inset 0 -2px 5px rgba(255, 255, 255, 0.85), 0 4px 8px rgba(15, 23, 42, 0.15);
+            overflow: hidden;
+            transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        /* 플레이트 위에 퍼지는 시약 웅덩이 */
+        .reagent-puddle {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 82%;
+            height: 82%;
+            border-radius: 48% 52% 50% 50% / 52% 48% 52% 48%;
+            transform: translate(-50%, -50%) scale(0);
+            opacity: 0;
+            transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease, background-color 0.65s ease-in-out;
+            pointer-events: none;
+            z-index: 5;
+        }
+
+        .reagent-puddle::after {
+            content: '';
+            position: absolute;
+            top: 14%;
+            left: 18%;
+            width: 30%;
+            height: 18%;
+            background: rgba(255, 255, 255, 0.42);
+            border-radius: 9999px;
+            transform: rotate(-20deg);
+        }
+
+        /* 플레이트 위의 정체불명 음식 시료 */
+        .food-specimen {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 62%;
+            height: 62%;
+            transform: translate(-50%, -50%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+            z-index: 10;
+            filter: drop-shadow(0 3px 3px rgba(15, 23, 42, 0.45));
+        }
+
+        /* 시약이 음식 표면에 스며드는 착색 레이어 */
+        .food-stain {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 56%;
+            height: 52%;
+            border-radius: 46% 54% 48% 52% / 50% 44% 56% 50%;
+            transform: translate(-50%, -50%);
+            opacity: 0;
+            transition: opacity 0.55s ease, background-color 0.65s ease-in-out;
+            mix-blend-mode: multiply;
+            pointer-events: none;
+            z-index: 14;
+        }
+
+        /* 물방울이 떨어졌을 때 퍼지는 파문 */
+        @keyframes puddleRipple {
+            0% { transform: translate(-50%, -50%) scale(0.18); opacity: 0.9; }
+            100% { transform: translate(-50%, -50%) scale(1.18); opacity: 0; }
+        }
+
+        .puddle-ripple {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 78%;
+            height: 78%;
+            border-radius: 9999px;
+            border: 3px solid transparent;
+            pointer-events: none;
+            z-index: 16;
+            opacity: 0;
+        }
+
+        .puddle-ripple.active {
+            animation: puddleRipple 0.65s ease-out forwards;
+        }
+
+        /* 베네딕트 플레이트 가열 열판 링 */
+        @keyframes heaterPulse {
+            0%, 100% { transform: scale(1); opacity: 0.85; box-shadow: 0 0 12px rgba(249, 115, 22, 0.75), 0 0 24px rgba(239, 68, 68, 0.5); }
+            50% { transform: scale(1.045); opacity: 1; box-shadow: 0 0 18px rgba(251, 146, 60, 0.95), 0 0 32px rgba(239, 68, 68, 0.75); }
+        }
+
+        .heater-ring {
+            position: absolute;
+            inset: -6px;
+            border-radius: 9999px;
+            border: 4px solid #f97316;
+            background: radial-gradient(circle, rgba(249, 115, 22, 0.15) 0%, rgba(239, 68, 68, 0.4) 100%);
+            pointer-events: none;
+            z-index: 1;
+            animation: heaterPulse 1s infinite ease-in-out;
+        }
+
+        /* 연기 애니메이션 */
+        @keyframes smoke {
+            0% { transform: translateY(0) scale(0.8); opacity: 0.8; }
+            50% { transform: translateY(-20px) scale(1.2); opacity: 0.4; }
+            100% { transform: translateY(-40px) scale(1.5); opacity: 0; }
+        }
+
+        .smoke-particle {
+            animation: smoke 2.5s infinite ease-out;
+        }
+
+        /* 기포 및 김(보글보글) 애니메이션 */
+        @keyframes bubble {
+            0% { transform: translateY(0) scale(0.5); opacity: 0; }
+            50% { opacity: 0.85; }
+            100% { transform: translateY(-34px) scale(1.15); opacity: 0; }
+        }
+
+        .bubble {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.95);
+            border-radius: 50%;
+            animation: bubble 1.1s infinite ease-in;
+        }
+
+        @keyframes steamUp {
+            0% { transform: translateY(0) scale(0.7); opacity: 0; }
+            40% { opacity: 0.7; }
+            100% { transform: translateY(-32px) scale(1.3); opacity: 0; }
+        }
+
+        .steam-dot {
+            position: absolute;
+            border-radius: 9999px;
+            background: rgba(255, 255, 255, 0.75);
+            filter: blur(2px);
+            animation: steamUp 1.5s infinite ease-out;
+        }
+
+        /* 스포이트가 음식 위로 다가와 짜는 애니메이션 */
+        @keyframes dropperAppear {
+            0% { transform: translate(-50%, -18px) rotate(-18deg) scale(0.92); opacity: 0; }
+            20% { transform: translate(-50%, 0px) rotate(-26deg) scale(1); opacity: 1; }
+            46% { transform: translate(-50%, 2px) rotate(-28deg) scale(0.96); opacity: 1; }
+            78% { transform: translate(-50%, 0px) rotate(-26deg) scale(1); opacity: 1; }
+            100% { transform: translate(-50%, -16px) rotate(-18deg) scale(0.9); opacity: 0; }
+        }
+
+        .active-dropper-anim {
+            position: absolute;
+            top: -34px;
+            left: 50%;
+            width: 56px;
+            height: 56px;
+            transform-origin: 50% 90%;
+            animation: dropperAppear 0.82s ease-in-out forwards;
+            pointer-events: none;
+            z-index: 35;
+            filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.45));
+        }
+
+        /* 스포이트 끝에서 음식 위로 떨어지는 물방울 */
+        @keyframes plateDropFall {
+            0% { transform: translate(-50%, 0px) scale(0.75); opacity: 0; }
+            15% { opacity: 1; }
+            85% { transform: translate(-50%, 38px) scale(1.05); opacity: 1; }
+            100% { transform: translate(-50%, 44px) scale(0.35); opacity: 0; }
+        }
+
+        .droplet-anim {
+            position: absolute;
+            top: 12%;
+            left: 50%;
+            width: 11px;
+            height: 15px;
+            border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+            animation: plateDropFall 0.36s ease-in forwards;
+            z-index: 30;
+            pointer-events: none;
+            box-shadow: inset -2px -2px 3px rgba(0, 0, 0, 0.2), inset 2px 2px 3px rgba(255, 255, 255, 0.55);
+        }
+
+        /* 드래그 가능 지시약 스포이트 스타일 */
+        .reagent-item {
+            cursor: grab;
+            touch-action: none;
+            transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+        }
+
+        .reagent-item:active {
+            cursor: grabbing;
+        }
+
+        .reagent-item.selected-dropper {
+            transform: translateY(-3px) scale(1.03);
+            box-shadow: 0 0 0 3px #fbbf24, 0 8px 18px rgba(251, 191, 36, 0.35);
+        }
+
+        .dragging-active {
+            opacity: 0.4;
+        }
+
+        #drag-ghost {
+            position: fixed;
+            pointer-events: none;
+            z-index: 1000;
+            transform: translate(-50%, -92%);
+            transition: none;
+            filter: drop-shadow(0 10px 15px rgba(0,0,0,0.5));
+        }
+
+        /* 취소선 */
+        .eliminated {
+            position: relative;
+            opacity: 0.4;
+            filter: grayscale(80%);
+        }
+        .eliminated::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 5%;
+            width: 90%;
+            height: 4px;
+            background-color: #ef4444;
+            transform: rotate(-5deg);
+            border-radius: 2px;
+        }
+
+        /* 모달 스타일 */
+        .modal-backdrop {
+            background-color: rgba(15, 23, 42, 0.75);
+            backdrop-filter: blur(4px);
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col justify-between">
+
+    <!-- 상단 헤더 -->
+    <header class="bg-slate-800 border-b border-slate-700 p-3 sticky top-0 z-30 shadow-md">
+        <div class="max-w-4xl mx-auto flex justify-between items-center">
+            <div class="flex items-center gap-2">
+                <span class="text-2xl">🕵️‍♂️</span>
+                <h1 class="font-jua text-xl md:text-2xl text-amber-400 tracking-wide">의문의 요리 감식반</h1>
+            </div>
+            
+            <div class="flex items-center gap-2 md:gap-4 text-sm md:base font-bold">
+                <div class="bg-slate-700 px-3 py-1 rounded-full border border-slate-600">
+                    STAGE <span id="stage-num" class="text-amber-300">1</span>/<span id="total-stages">8</span>
+                </div>
+                <div class="flex items-center gap-1 bg-slate-700 px-3 py-1 rounded-full border border-slate-600">
+                    <span>❤️</span>
+                    <span id="heart-count" class="text-rose-400">3</span>
+                </div>
+                <div class="bg-slate-700 px-3 py-1 rounded-full border border-slate-600">
+                    점수: <span id="score-val" class="text-emerald-400">0</span>
+                </div>
+                <button onclick="openHintModal()" class="bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1 rounded-lg text-xs md:text-sm transition flex items-center gap-1 shadow">
+                    📋 <span>힌트 노트</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 메인 게임 영역 -->
+    <main class="max-w-4xl mx-auto w-full p-3 md:p-4 flex-grow flex flex-col gap-4">
+
+        <!-- 의뢰인 및 의문의 요리 영역 -->
+        <section class="bg-slate-800/90 border-2 border-slate-700 rounded-2xl p-4 shadow-lg flex flex-col md:flex-row items-center gap-4 relative overflow-hidden">
+            <!-- 요리 그래픽 (시커먼 연기와 모자이크) -->
+            <div class="relative w-28 h-28 md:w-36 md:h-36 bg-slate-950 rounded-2xl flex items-center justify-center border-2 border-dashed border-slate-600 shadow-inner shrink-0">
+                <!-- 연기 이모지 효과 -->
+                <div class="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden">
+                    <span class="smoke-particle absolute text-2xl" style="left: 20%; animation-delay: 0s;">💨</span>
+                    <span class="smoke-particle absolute text-3xl" style="left: 50%; animation-delay: 0.8s;">🌫️</span>
+                    <span class="smoke-particle absolute text-2xl" style="left: 70%; animation-delay: 0.4s;">💨</span>
+                </div>
+                <div class="text-5xl md:text-6xl filter blur-[2px] opacity-60">🍳</div>
+                <div class="absolute inset-0 flex items-center justify-center">
+                    <span class="text-4xl md:text-5xl font-black text-amber-400 drop-shadow-[0_4px_4px_rgba(0,0,0,0.8)] animate-pulse">❓</span>
+                </div>
+            </div>
+
+            <!-- 의뢰인 대사 -->
+            <div class="flex-grow text-center md:text-left space-y-2">
+                <div class="flex flex-wrap items-center justify-center md:justify-start gap-2">
+                    <div class="inline-block bg-amber-500/20 text-amber-300 text-xs px-2.5 py-0.5 rounded-full border border-amber-500/30 font-bold">
+                        의뢰인 사건 접수 #<span id="case-id">01</span>
+                    </div>
+                    <span id="difficulty-badge" class="inline-block text-xs px-2.5 py-0.5 rounded-full border font-bold bg-emerald-500/20 text-emerald-300 border-emerald-500/40">
+                        입문
+                    </span>
+                </div>
+                <p id="client-dialogue" class="font-jua text-lg md:text-xl text-slate-200 leading-relaxed">
+                    "친구가 깜짝 이벤트라며 요리를 해줬는데, 주방에 검은 연기만 남았습니다... 형체를 전혀 알아볼 수 없어요!"
+                </p>
+                <div id="rule-box" class="bg-amber-950/40 border border-amber-500/30 rounded-lg p-2 text-xs text-amber-200 flex items-center gap-2">
+                    <span class="text-base">💡</span>
+                    <span id="rule-text"><b>수사 수칙:</b> <b>최소 2가지 이상의 실험</b>을 완료해야 용의 요리를 지목할 수 있습니다! (베네딕트는 가열 필수)</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- 지시약 스포이트 선반 (드래그 또는 터치 선택) -->
+        <section class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3 shadow-md">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <h3 class="font-jua text-sm md:text-base text-amber-300 flex items-center gap-1.5">
+                    <span>💧</span> <span>지시약 스포이트 선반 (드래그하거나 터치 선택 후 음식에 떨어뜨리세요)</span>
+                </h3>
+                <span id="shelf-hint" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-900/80 border border-slate-600 text-slate-300">
+                    스포이트를 집어 음식 위에 톡!
+                </span>
+            </div>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-2.5">
+                <!-- 아이오딘 스포이트 -->
+                <div data-reagent="iodine" class="reagent-item bg-amber-950/50 hover:bg-amber-900/60 border-2 border-amber-500/50 rounded-xl p-2.5 flex items-center gap-2.5 shadow-md">
+                    <div class="w-11 h-11 bg-amber-500/20 p-1 rounded-lg border border-amber-500/40 shrink-0 flex items-center justify-center">
+                        <svg viewBox="0 0 64 64" class="w-9 h-9" aria-hidden="true">
+                            <rect x="23" y="5" width="18" height="17" rx="9" fill="#92400e"/>
+                            <rect x="20" y="19" width="24" height="6" rx="2" fill="#d97706"/>
+                            <path d="M25 25 h14 v18 l-5 13 h-4 l-5 -13 z" fill="#fef3c7" fill-opacity="0.7" stroke="#fde68a" stroke-width="2"/>
+                            <path d="M26 35 h12 v8 l-4.5 11 h-3 l-4.5 -11 z" fill="#d97706"/>
+                            <line x1="28" y1="28" x2="28" y2="41" stroke="#ffffff" stroke-opacity="0.75" stroke-width="2" stroke-linecap="round"/>
+                        </svg>
+                    </div>
+                    <div class="leading-tight">
+                        <div class="font-jua text-sm text-amber-300">아이오딘</div>
+                        <div class="text-[11px] text-amber-200/70 font-semibold">녹말 검출 스포이트</div>
+                    </div>
+                </div>
+                <!-- 베네딕트 스포이트 -->
+                <div data-reagent="benedict" class="reagent-item bg-sky-950/50 hover:bg-sky-900/60 border-2 border-sky-500/50 rounded-xl p-2.5 flex items-center gap-2.5 shadow-md">
+                    <div class="w-11 h-11 bg-sky-500/20 p-1 rounded-lg border border-sky-500/40 shrink-0 flex items-center justify-center">
+                        <svg viewBox="0 0 64 64" class="w-9 h-9" aria-hidden="true">
+                            <rect x="23" y="5" width="18" height="17" rx="9" fill="#0369a1"/>
+                            <rect x="20" y="19" width="24" height="6" rx="2" fill="#0ea5e9"/>
+                            <path d="M25 25 h14 v18 l-5 13 h-4 l-5 -13 z" fill="#e0f2fe" fill-opacity="0.7" stroke="#bae6fd" stroke-width="2"/>
+                            <path d="M26 35 h12 v8 l-4.5 11 h-3 l-4.5 -11 z" fill="#0284c7"/>
+                            <line x1="28" y1="28" x2="28" y2="41" stroke="#ffffff" stroke-opacity="0.75" stroke-width="2" stroke-linecap="round"/>
+                        </svg>
+                    </div>
+                    <div class="leading-tight">
+                        <div class="font-jua text-sm text-sky-300">베네딕트</div>
+                        <div class="text-[11px] text-sky-200/70 font-semibold">포도당 검출 스포이트</div>
+                    </div>
+                </div>
+                <!-- 뷰렛 스포이트 -->
+                <div data-reagent="biuret" class="reagent-item bg-purple-950/50 hover:bg-purple-900/60 border-2 border-purple-500/50 rounded-xl p-2.5 flex items-center gap-2.5 shadow-md">
+                    <div class="w-11 h-11 bg-purple-500/20 p-1 rounded-lg border border-purple-500/40 shrink-0 flex items-center justify-center">
+                        <svg viewBox="0 0 64 64" class="w-9 h-9" aria-hidden="true">
+                            <rect x="23" y="5" width="18" height="17" rx="9" fill="#6b21a8"/>
+                            <rect x="20" y="19" width="24" height="6" rx="2" fill="#a855f7"/>
+                            <path d="M25 25 h14 v18 l-5 13 h-4 l-5 -13 z" fill="#f3e8ff" fill-opacity="0.7" stroke="#e9d5ff" stroke-width="2"/>
+                            <path d="M26 35 h12 v8 l-4.5 11 h-3 l-4.5 -11 z" fill="#9333ea"/>
+                            <line x1="28" y1="28" x2="28" y2="41" stroke="#ffffff" stroke-opacity="0.75" stroke-width="2" stroke-linecap="round"/>
+                        </svg>
+                    </div>
+                    <div class="leading-tight">
+                        <div class="font-jua text-sm text-purple-300">뷰렛 용액</div>
+                        <div class="text-[11px] text-purple-200/70 font-semibold">단백질 검출 스포이트</div>
+                    </div>
+                </div>
+                <!-- 수단 III 스포이트 -->
+                <div data-reagent="sudan" class="reagent-item bg-rose-950/50 hover:bg-rose-900/60 border-2 border-rose-500/50 rounded-xl p-2.5 flex items-center gap-2.5 shadow-md">
+                    <div class="w-11 h-11 bg-rose-500/20 p-1 rounded-lg border border-rose-500/40 shrink-0 flex items-center justify-center">
+                        <svg viewBox="0 0 64 64" class="w-9 h-9" aria-hidden="true">
+                            <rect x="23" y="5" width="18" height="17" rx="9" fill="#be123c"/>
+                            <rect x="20" y="19" width="24" height="6" rx="2" fill="#f43f5e"/>
+                            <path d="M25 25 h14 v18 l-5 13 h-4 l-5 -13 z" fill="#ffe4e6" fill-opacity="0.7" stroke="#fecdd3" stroke-width="2"/>
+                            <path d="M26 35 h12 v8 l-4.5 11 h-3 l-4.5 -11 z" fill="#e11d48"/>
+                            <line x1="28" y1="28" x2="28" y2="41" stroke="#ffffff" stroke-opacity="0.75" stroke-width="2" stroke-linecap="round"/>
+                        </svg>
+                    </div>
+                    <div class="leading-tight">
+                        <div class="font-jua text-sm text-rose-300">수단 Ⅲ</div>
+                        <div class="text-[11px] text-rose-200/70 font-semibold">지방 검출 스포이트</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 실험실 영역 (4구 음식 플레이트 드롭존) -->
+        <section class="bg-slate-800/60 border border-slate-700/80 rounded-2xl p-4 shadow-xl flex flex-col gap-3">
+            <h2 class="font-jua text-lg text-emerald-400 flex flex-wrap items-center justify-between gap-2">
+                <span>🍽️ 영양소 감식 반응 플레이트</span>
+                <span id="experiment-progress" class="text-xs font-sans bg-slate-900 px-2.5 py-1 rounded-full border border-slate-600 text-amber-300 font-bold">
+                    완료된 실험: 0 / 2 (최소 조건)
+                </span>
+            </h2>
+
+            <!-- 4구 백색 자기 실험 플레이트 -->
+            <div class="lab-plate-tray rounded-3xl p-3 md:p-5">
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4 pt-3 pb-1">
+
+                    <!-- 1. 녹말 검출 플레이트 (아이오딘) -->
+                    <div class="flex flex-col items-center">
+                        <div data-plate="iodine" class="plate-dropzone flex flex-col items-center w-full py-1 rounded-2xl">
+                            <span class="text-xs md:text-sm font-black text-slate-700 mb-2 bg-white/80 px-2.5 py-0.5 rounded-full border border-slate-300 shadow-sm">A. 녹말 검출</span>
+                            <div class="sample-well-wrapper w-24 h-24 md:w-28 md:h-28">
+                                <div class="dropper-slot absolute inset-0 pointer-events-none"></div>
+                                <div class="sample-well w-full h-full pointer-events-none">
+                                    <div id="liquid-iodine" class="reagent-puddle"></div>
+                                    <div id="food-sample-iodine" class="food-specimen"></div>
+                                    <div id="food-stain-iodine" class="food-stain"></div>
+                                    <div id="ripple-iodine" class="puddle-ripple"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <span id="status-iodine" class="text-[11px] md:text-xs text-slate-200 bg-slate-800 border border-slate-600 px-2.5 py-0.5 rounded-full mt-2.5 font-bold min-h-[24px] flex items-center justify-center text-center shadow-sm">미반응</span>
+                        <div class="mt-1.5 text-[11px] text-amber-900 bg-amber-200/90 font-jua border border-amber-400 px-2.5 py-0.5 rounded-lg">
+                            아이오딘 스포이트
+                        </div>
+                    </div>
+
+                    <!-- 2. 포도당 검출 플레이트 (베네딕트 + 가열 열판) -->
+                    <div class="flex flex-col items-center">
+                        <div data-plate="benedict" class="plate-dropzone flex flex-col items-center w-full py-1 rounded-2xl">
+                            <span class="text-xs md:text-sm font-black text-slate-700 mb-2 bg-white/80 px-2.5 py-0.5 rounded-full border border-slate-300 shadow-sm">B. 포도당 검출</span>
+                            <div class="sample-well-wrapper w-24 h-24 md:w-28 md:h-28">
+                                <!-- 가열 열판 불빛 링 -->
+                                <div id="heater-ring" class="heater-ring hidden"></div>
+                                <div class="dropper-slot absolute inset-0 pointer-events-none"></div>
+                                <div class="sample-well w-full h-full pointer-events-none">
+                                    <div id="liquid-benedict" class="reagent-puddle"></div>
+                                    <div id="food-sample-benedict" class="food-specimen"></div>
+                                    <div id="food-stain-benedict" class="food-stain"></div>
+                                    <div id="ripple-benedict" class="puddle-ripple"></div>
+                                    <!-- 가열 기포 및 김 효과 영역 -->
+                                    <div id="bubble-container" class="absolute inset-0 overflow-hidden pointer-events-none hidden z-20">
+                                        <div class="bubble w-2.5 h-2.5 left-[26%] bottom-[28%]"></div>
+                                        <div class="bubble w-3 h-3 left-[62%] bottom-[24%]" style="animation-delay: 0.3s"></div>
+                                        <div class="bubble w-2 h-2 left-[45%] bottom-[38%]" style="animation-delay: 0.55s"></div>
+                                        <div class="steam-dot w-4 h-4 left-[30%] top-[42%]" style="animation-delay: 0.1s"></div>
+                                        <div class="steam-dot w-5 h-5 left-[55%] top-[36%]" style="animation-delay: 0.65s"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <span id="status-benedict" class="text-[11px] md:text-xs text-slate-200 bg-slate-800 border border-slate-600 px-2.5 py-0.5 rounded-full mt-2.5 font-bold min-h-[24px] flex items-center justify-center text-center shadow-sm">미반응</span>
+                        <button onclick="heatBenedict()" id="heat-btn" class="mt-1.5 w-full max-w-[132px] bg-rose-600 hover:bg-rose-500 disabled:opacity-60 text-white font-jua py-1 px-2 rounded-lg text-xs md:text-sm shadow transition flex items-center justify-center gap-1">
+                            🔥 <span id="heat-btn-text">가열하기</span>
+                        </button>
+                    </div>
+
+                    <!-- 3. 단백질 검출 플레이트 (뷰렛) -->
+                    <div class="flex flex-col items-center">
+                        <div data-plate="biuret" class="plate-dropzone flex flex-col items-center w-full py-1 rounded-2xl">
+                            <span class="text-xs md:text-sm font-black text-slate-700 mb-2 bg-white/80 px-2.5 py-0.5 rounded-full border border-slate-300 shadow-sm">C. 단백질 검출</span>
+                            <div class="sample-well-wrapper w-24 h-24 md:w-28 md:h-28">
+                                <div class="dropper-slot absolute inset-0 pointer-events-none"></div>
+                                <div class="sample-well w-full h-full pointer-events-none">
+                                    <div id="liquid-biuret" class="reagent-puddle"></div>
+                                    <div id="food-sample-biuret" class="food-specimen"></div>
+                                    <div id="food-stain-biuret" class="food-stain"></div>
+                                    <div id="ripple-biuret" class="puddle-ripple"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <span id="status-biuret" class="text-[11px] md:text-xs text-slate-200 bg-slate-800 border border-slate-600 px-2.5 py-0.5 rounded-full mt-2.5 font-bold min-h-[24px] flex items-center justify-center text-center shadow-sm">미반응</span>
+                        <div class="mt-1.5 text-[11px] text-purple-900 bg-purple-200/90 font-jua border border-purple-400 px-2.5 py-0.5 rounded-lg">
+                            뷰렛 스포이트
+                        </div>
+                    </div>
+
+                    <!-- 4. 지방 검출 플레이트 (수단 III) -->
+                    <div class="flex flex-col items-center">
+                        <div data-plate="sudan" class="plate-dropzone flex flex-col items-center w-full py-1 rounded-2xl">
+                            <span class="text-xs md:text-sm font-black text-slate-700 mb-2 bg-white/80 px-2.5 py-0.5 rounded-full border border-slate-300 shadow-sm">D. 지방 검출</span>
+                            <div class="sample-well-wrapper w-24 h-24 md:w-28 md:h-28">
+                                <div class="dropper-slot absolute inset-0 pointer-events-none"></div>
+                                <div class="sample-well w-full h-full pointer-events-none">
+                                    <div id="liquid-sudan" class="reagent-puddle"></div>
+                                    <div id="food-sample-sudan" class="food-specimen"></div>
+                                    <div id="food-stain-sudan" class="food-stain"></div>
+                                    <div id="ripple-sudan" class="puddle-ripple"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <span id="status-sudan" class="text-[11px] md:text-xs text-slate-200 bg-slate-800 border border-slate-600 px-2.5 py-0.5 rounded-full mt-2.5 font-bold min-h-[24px] flex items-center justify-center text-center shadow-sm">미반응</span>
+                        <div class="mt-1.5 text-[11px] text-rose-900 bg-rose-200/90 font-jua border border-rose-400 px-2.5 py-0.5 rounded-lg">
+                            수단Ⅲ 스포이트
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+        <!-- 후보 메뉴 및 추리 지목 영역 -->
+        <section class="bg-slate-800/90 border border-slate-700 rounded-2xl p-4 shadow-lg">
+            <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+                <h2 class="font-jua text-lg text-amber-300 flex items-center gap-2">
+                    🔎 유력 용의 요리 (후보 6종)
+                </h2>
+                <span class="text-xs text-slate-400">❌ 버튼으로 용의선상 제외 가능</span>
+            </div>
+
+            <!-- 후보 카드는 JS로 생성 (2열 -> 3열 그리드로 6개 깔끔하게 배치) -->
+            <div id="candidate-grid" class="grid grid-cols-2 md:grid-cols-3 gap-3">
+                <!-- Candidate Cards Insertion -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 드래그 고스트 요소 (선택된 컬러 스포이트 SVG 렌더링) -->
+    <div id="drag-ghost" class="hidden">
+        <div id="drag-ghost-inner" class="w-16 h-16 flex items-center justify-center"></div>
+    </div>
+
+    <!-- 모달 레이어 (알림, 힌트, 결과) -->
+    <div id="modal-container" class="fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop hidden">
+        <div id="modal-box" class="bg-slate-800 border-2 border-amber-500/50 rounded-2xl max-w-md w-full p-5 shadow-2xl transform transition-all text-center">
+            <div id="modal-icon" class="text-5xl mb-3">💡</div>
+            <h3 id="modal-title" class="font-jua text-2xl text-amber-400 mb-2">알림</h3>
+            <div id="modal-body" class="text-slate-300 text-sm md:text-base leading-relaxed mb-5">
+                내용
+            </div>
+            <button id="modal-btn" onclick="closeModal()" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-jua text-lg py-2 rounded-xl transition shadow">
+                확인
+            </button>
+        </div>
+    </div>
+
+    <!-- Web Audio API 구현 (사운드 효과) -->
+    <script>
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx = null;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new AudioContext();
+            }
+        }
+
+        function playSound(type) {
+            try {
+                initAudio();
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                const now = audioCtx.currentTime;
+
+                if (type === 'drop') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(600, now);
+                    osc.frequency.exponentialRampToValueAtTime(200, now + 0.15);
+                    gain.gain.setValueAtTime(0.3, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.15);
+                    osc.start(now);
+                    osc.stop(now + 0.15);
+                } else if (type === 'boil') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(150, now);
+                    osc.frequency.linearRampToValueAtTime(300, now + 0.3);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.3);
+                    osc.start(now);
+                    osc.stop(now + 0.3);
+                } else if (type === 'correct') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(523.25, now); // C5
+                    osc.frequency.setValueAtTime(659.25, now + 0.1); // E5
+                    osc.frequency.setValueAtTime(783.99, now + 0.2); // G5
+                    gain.gain.setValueAtTime(0.3, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.4);
+                    osc.start(now);
+                    osc.stop(now + 0.4);
+                } else if (type === 'wrong') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(180, now);
+                    osc.frequency.linearRampToValueAtTime(110, now + 0.25);
+                    gain.gain.setValueAtTime(0.3, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.25);
+                    osc.start(now);
+                    osc.stop(now + 0.25);
+                } else if (type === 'click') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(400, now);
+                    gain.gain.setValueAtTime(0.1, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.05);
+                    osc.start(now);
+                    osc.stop(now + 0.05);
+                }
+            } catch (e) {
+                // Audio Fail Silent
+            }
+        }
+    </script>
+
+    <!-- 메인 로직 스크립트 -->
+    <script>
+        // 스테이지 데이터 (총 8단계 / 모두 서로 다른 영양소 패턴 / 점진적 난이도 상승)
+        const STAGES = [
+            {
+                id: 1,
+                level: "입문",
+                badgeClass: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40",
+                minExp: 2,
+                showTags: true,
+                points: 200,
+                dialogue: "“친구가 생일 선물이라며 주방에서 1시간 동안 뚝딱거렸는데... 시커먼 운석 같은 게 나왔어요! 대체 원래 무슨 음식이었을까요?”",
+                target: "감자튀김",
+                nutrients: ["starch", "fat"], // 녹말, 지방
+                candidates: [
+                    { name: "감자튀김", emoji: "🍟", nutrients: ["녹말", "지방"] },
+                    { name: "쌀밥", emoji: "🍚", nutrients: ["녹말"] },
+                    { name: "삶은 달걀 흰자", emoji: "🥚", nutrients: ["단백질"] },
+                    { name: "포도당 캔디", emoji: "🍬", nutrients: ["포도당"] },
+                    { name: "식용유", emoji: "🫗", nutrients: ["지방"] },
+                    { name: "삶은 달걀", emoji: "🍳", nutrients: ["단백질", "지방"] }
+                ]
+            },
+            {
+                id: 2,
+                level: "입문",
+                badgeClass: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40",
+                minExp: 2,
+                showTags: true,
+                points: 200,
+                dialogue: "“남동생이 깜짝 간식을 만들어 준다더니, 프라이팬을 통째로 태워 놓고 도망갔습니다... 대체 뭘 만들려다 이렇게 된 걸까요?”",
+                target: "꿀떡",
+                nutrients: ["starch", "glucose"], // 녹말, 포도당
+                candidates: [
+                    { name: "꿀떡", emoji: "🍡", nutrients: ["녹말", "포도당"] },
+                    { name: "두부 부침", emoji: "🧊", nutrients: ["단백질", "지방"] },
+                    { name: "감자칩", emoji: "🥔", nutrients: ["녹말", "지방"] },
+                    { name: "바게트 빵", emoji: "🥖", nutrients: ["녹말"] },
+                    { name: "버터", emoji: "🧈", nutrients: ["지방"] },
+                    { name: "닭가슴살 주먹밥", emoji: "🍙", nutrients: ["녹말", "단백질"] }
+                ]
+            },
+            {
+                id: 3,
+                level: "초급",
+                badgeClass: "bg-sky-500/20 text-sky-300 border-sky-500/40",
+                minExp: 2,
+                showTags: true,
+                points: 200,
+                dialogue: "“여동생이 디저트를 만들어 둔다고 하더니, 냉장고 안에 수상하게 뭉개진 덩어리만 남겨두고 갔어요! 원래 뭐였을까요?”",
+                target: "딸기 생크림",
+                nutrients: ["glucose", "fat"], // 포도당, 지방
+                candidates: [
+                    { name: "딸기 생크림", emoji: "🍓", nutrients: ["포도당", "지방"] },
+                    { name: "포도 주스", emoji: "🍇", nutrients: ["포도당"] },
+                    { name: "마가린", emoji: "🧈", nutrients: ["지방"] },
+                    { name: "꿀 바른 닭가슴살", emoji: "🍗", nutrients: ["포도당", "단백질"] },
+                    { name: "삼겹살 구이", emoji: "🥓", nutrients: ["단백질", "지방"] },
+                    { name: "허니버터 토스트", emoji: "🍞", nutrients: ["녹말", "포도당", "지방"] }
+                ]
+            },
+            {
+                id: 4,
+                level: "중급",
+                badgeClass: "bg-amber-500/20 text-amber-300 border-amber-500/40",
+                minExp: 3,
+                showTags: true,
+                points: 300,
+                dialogue: "“룸메이트가 도시락을 싸 둔다며 냄비를 태워놓고 외출했어요! 탄 냄새만 가득한 이 덩어리의 정체를 3가지 이상 실험으로 밝혀 주세요!”",
+                target: "닭가슴살 주먹밥",
+                nutrients: ["starch", "protein"], // 녹말, 단백질
+                candidates: [
+                    { name: "닭가슴살 주먹밥", emoji: "🍙", nutrients: ["녹말", "단백질"] },
+                    { name: "참치마요 삼각김밥", emoji: "🔺", nutrients: ["녹말", "단백질", "지방"] },
+                    { name: "치즈 햄버거 패티", emoji: "🥩", nutrients: ["단백질", "지방"] },
+                    { name: "식빵 토스트", emoji: "🍞", nutrients: ["녹말"] },
+                    { name: "꿀떡", emoji: "🍡", nutrients: ["녹말", "포도당"] },
+                    { name: "달콤한 단백질 쉐이크", emoji: "🥤", nutrients: ["포도당", "단백질"] }
+                ]
+            },
+            {
+                id: 5,
+                level: "중급",
+                badgeClass: "bg-amber-500/20 text-amber-300 border-amber-500/40",
+                minExp: 3,
+                showTags: true,
+                points: 300,
+                dialogue: "“요리 동아리 선배가 신메뉴라며 주고 갔는데, 끈적하고 시커먼 연기가 피어오릅니다... 비슷한 용의 요리가 많으니 꼼꼼히 분석해 주세요!”",
+                target: "꿀 바른 삼겹살 구이",
+                nutrients: ["glucose", "protein", "fat"], // 포도당, 단백질, 지방 (3종 조합)
+                candidates: [
+                    { name: "꿀 바른 삼겹살 구이", emoji: "🥓", nutrients: ["포도당", "단백질", "지방"] },
+                    { name: "삼겹살 구이", emoji: "🥩", nutrients: ["단백질", "지방"] },
+                    { name: "꿀 버터 소스", emoji: "🍯", nutrients: ["포도당", "지방"] },
+                    { name: "꿀 바른 닭가슴살", emoji: "🍗", nutrients: ["포도당", "단백질"] },
+                    { name: "고르곤졸라 꿀 피자", emoji: "🍕", nutrients: ["녹말", "포도당", "단백질", "지방"] },
+                    { name: "치즈 돈가스", emoji: "🍱", nutrients: ["녹말", "단백질", "지방"] }
+                ]
+            },
+            {
+                id: 6,
+                level: "심화",
+                badgeClass: "bg-orange-500/20 text-orange-300 border-orange-500/40",
+                minExp: 3,
+                showTags: true,
+                points: 300,
+                dialogue: "“옆집 형이 길거리 간식을 직접 만들어 본다며 프라이팬째로 건네줬는데, 내용물이 까맣게 굳어 버렸어요! 함정 후보들을 조심하세요!”",
+                target: "달콤한 꿀 호떡",
+                nutrients: ["starch", "glucose", "fat"], // 녹말, 포도당, 지방 (3종 조합)
+                candidates: [
+                    { name: "달콤한 꿀 호떡", emoji: "🫓", nutrients: ["녹말", "포도당", "지방"] },
+                    { name: "소금 버터빵", emoji: "🥐", nutrients: ["녹말", "지방"] },
+                    { name: "달콤한 꿀떡", emoji: "🍡", nutrients: ["녹말", "포도당"] },
+                    { name: "딸기 생크림", emoji: "🍓", nutrients: ["포도당", "지방"] },
+                    { name: "햄치즈 토스트", emoji: "🥪", nutrients: ["녹말", "단백질", "지방"] },
+                    { name: "달콤한 치즈 호떡", emoji: "🧀", nutrients: ["녹말", "포도당", "단백질", "지방"] }
+                ]
+            },
+            {
+                id: 7,
+                level: "고급 🔒",
+                badgeClass: "bg-purple-500/20 text-purple-300 border-purple-500/40",
+                minExp: 4,
+                showTags: false, // 블라인드 추론 모드: 영양소 태그 숨김!
+                points: 500,
+                dialogue: "“이웃집 고수가 주고 간 의문의 요리입니다! 이번 사건부터는 성분표가 없는 블라인드 수사입니다. 4가지 실험을 모두 완료해 정체를 밝혀 주세요!”",
+                target: "페퍼로니 치즈 피자",
+                nutrients: ["starch", "protein", "fat"], // 녹말, 단백질, 지방 (3종 조합, 포도당 X)
+                candidates: [
+                    { name: "페퍼로니 치즈 피자", emoji: "🍕", nutrients: ["녹말", "단백질", "지방"] },
+                    { name: "고르곤졸라 꿀 피자", emoji: "🍯", nutrients: ["녹말", "포도당", "단백질", "지방"] },
+                    { name: "감자튀김", emoji: "🍟", nutrients: ["녹말", "지방"] },
+                    { name: "삶은 달걀", emoji: "🥚", nutrients: ["단백질", "지방"] },
+                    { name: "달콤한 꿀떡", emoji: "🍡", nutrients: ["녹말", "포도당"] },
+                    { name: "바나나 우유", emoji: "🥛", nutrients: ["포도당", "단백질", "지방"] }
+                ]
+            },
+            {
+                id: 8,
+                level: "최종 보스 🔥",
+                badgeClass: "bg-rose-500/20 text-rose-300 border-rose-500/40",
+                minExp: 4,
+                showTags: false, // 최종 보스 블라인드 추론 모드!
+                points: 500,
+                dialogue: "“최종 사건! 요리 유튜버인 사촌 형이 비밀 신메뉴를 보내왔는데, 상자 속에 오묘한 빛깔의 덩어리만 들어 있습니다! 모든 시약 반응을 분석해 최종 보스를 검거하세요!”",
+                target: "허니버터 불고기 피자",
+                nutrients: ["starch", "glucose", "protein", "fat"], // 4대 영양소 풀 콤보!
+                candidates: [
+                    { name: "허니버터 불고기 피자", emoji: "🍕", nutrients: ["녹말", "포도당", "단백질", "지방"] },
+                    { name: "달콤한 꿀 호떡", emoji: "🫓", nutrients: ["녹말", "포도당", "지방"] },
+                    { name: "치즈 돈가스", emoji: "🍱", nutrients: ["녹말", "단백질", "지방"] },
+                    { name: "꿀 바른 삼겹살 구이", emoji: "🥓", nutrients: ["포도당", "단백질", "지방"] },
+                    { name: "꿀 바른 닭가슴살 덮밥", emoji: "🍚", nutrients: ["녹말", "포도당", "단백질"] },
+                    { name: "감자튀김", emoji: "🍟", nutrients: ["녹말", "지방"] }
+                ]
+            }
+        ];
+
+        // 게임 상태 변수
+        let currentStageIdx = 0;
+        let score = 0;
+        let hearts = 3;
+        let selectedCandidate = null;
+
+        // 실험관 진행 상태
+        let tubeState = {
+            iodine: false,
+            benedict: false,
+            benedictHeated: false,
+            biuret: false,
+            sudan: false
+        };
+
+        // 제외된 후보 관리
+        let eliminatedCandidates = new Set();
+
+        // 터치/클릭으로 선택된 스포이트 상태
+        let selectedReagent = null;
+
+        // 스포이트별 시각 테마 색상 테이블
+        const REAGENT_THEMES = {
+            iodine:   { bulb: '#92400e', collar: '#d97706', glass: '#fef3c7', stroke: '#fde68a', liquid: '#d97706', drop: '#b45309' },
+            benedict: { bulb: '#0369a1', collar: '#0ea5e9', glass: '#e0f2fe', stroke: '#bae6fd', liquid: '#0284c7', drop: '#2563eb' },
+            biuret:   { bulb: '#6b21a8', collar: '#a855f7', glass: '#f3e8ff', stroke: '#e9d5ff', liquid: '#9333ea', drop: '#7e22ce' },
+            sudan:    { bulb: '#be123c', collar: '#f43f5e', glass: '#ffe4e6', stroke: '#fecdd3', liquid: '#e11d48', drop: '#dc2626' }
+        };
+
+        // 인라인 SVG 스포이트 생성 함수 (기울임/끝 물방울 옵션 포함)
+        function getDropperSVG(type, withHangingDrop = false) {
+            const t = REAGENT_THEMES[type] || REAGENT_THEMES.iodine;
+            const hangingDrop = withHangingDrop
+                ? `<path d="M32 55 C29.5 58.5 29 60.5 32 62 C35 60.5 34.5 58.5 32 55 Z" fill="${t.drop}"/>`
+                : '';
+            return `
+                <svg viewBox="0 0 64 64" class="w-full h-full" aria-hidden="true">
+                    <rect x="23" y="4" width="18" height="17" rx="9" fill="${t.bulb}"/>
+                    <rect x="20" y="18" width="24" height="6" rx="2" fill="${t.collar}"/>
+                    <path d="M25 24 h14 v18 l-5 12 h-4 l-5 -12 z" fill="${t.glass}" fill-opacity="0.78" stroke="${t.stroke}" stroke-width="2"/>
+                    <path d="M26 33 h12 v8.5 l-4.5 11 h-3 l-4.5 -11 z" fill="${t.liquid}"/>
+                    <line x1="28" y1="27" x2="28" y2="40" stroke="#ffffff" stroke-opacity="0.8" stroke-width="2" stroke-linecap="round"/>
+                    ${hangingDrop}
+                </svg>
+            `;
+        }
+
+        // 스테이지별로 조금씩 다른 정체불명 탄 음식 시료 SVG 생성
+        function getFoodSampleSVG(stageId) {
+            const shapes = [
+                `<path d="M18 42 C10 35 12 21 24 18 C30 10 46 12 49 24 C57 30 53 45 43 47 C36 55 21 51 18 42 Z" fill="#4b3a30" stroke="#291d17" stroke-width="2.5"/>
+                 <ellipse cx="29" cy="27" rx="8" ry="5" fill="#6b5344" opacity="0.85"/>
+                 <circle cx="40" cy="36" r="4.5" fill="#2d211b"/>
+                 <circle cx="24" cy="39" r="3" fill="#2d211b"/>
+                 <circle cx="38" cy="22" r="2.5" fill="#8b6f5c" opacity="0.75"/>`,
+                `<path d="M16 36 C15 24 23 14 34 15 C46 14 53 25 50 37 C50 47 38 52 28 49 C19 48 15 43 16 36 Z" fill="#524035" stroke="#2a1f19" stroke-width="2.5"/>
+                 <path d="M23 29 Q33 21 43 30 Q35 39 23 29 Z" fill="#735b4b" opacity="0.8"/>
+                 <circle cx="31" cy="40" r="3.5" fill="#2f231d"/>
+                 <circle cx="41" cy="37" r="2.2" fill="#9c7e6a" opacity="0.75"/>`,
+                `<path d="M14 40 C16 28 22 22 28 19 C32 11 45 14 48 25 C55 31 53 43 45 48 C34 52 17 50 14 40 Z" fill="#47372e" stroke="#261c16" stroke-width="2.5"/>
+                 <circle cx="26" cy="33" r="5" fill="#664f41"/>
+                 <circle cx="39" cy="29" r="4" fill="#31251e"/>
+                 <circle cx="36" cy="42" r="3.2" fill="#7d6251" opacity="0.85"/>
+                 <circle cx="22" cy="43" r="2" fill="#1f1612"/>`
+            ];
+            const inner = shapes[(stageId - 1) % shapes.length];
+            return `
+                <svg viewBox="0 0 64 64" class="w-full h-full" aria-hidden="true">
+                    ${inner}
+                </svg>
+            `;
+        }
+
+        // 선반 안내 배지 및 선택된 스포이트 강조 UI 갱신
+        function updateShelfSelectionUI(customMessage = null) {
+            const hintEl = document.getElementById('shelf-hint');
+            document.querySelectorAll('.reagent-item').forEach(item => {
+                const isSelected = item.getAttribute('data-reagent') === selectedReagent;
+                item.classList.toggle('selected-dropper', isSelected);
+            });
+
+            if (!hintEl) return;
+            if (customMessage) {
+                hintEl.innerText = customMessage;
+                hintEl.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-950/80 border border-amber-400 text-amber-200';
+            } else if (selectedReagent) {
+                hintEl.innerText = `✓ [${getReagentName(selectedReagent)}] 선택됨 → 음식 위를 터치하세요!`;
+                hintEl.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-950/80 border border-emerald-400 text-emerald-300';
+            } else {
+                hintEl.innerText = '스포이트를 집어 음식 위에 톡!';
+                hintEl.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-900/80 border border-slate-600 text-slate-300';
+            }
+        }
+
+        // 현재 스테이지의 최소 필수 실험 횟수 반환
+        function getMinExperiments() {
+            return STAGES[currentStageIdx].minExp;
+        }
+
+        // 후보 카드 무작위 섞기 (Fisher-Yates 알고리즘)
+        function shuffleArray(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        // 완료된 실험 횟수 계산 (베네딕트는 가열까지 해야 1회로 인정)
+        function getCompletedExperimentCount() {
+            let count = 0;
+            if (tubeState.iodine) count++;
+            if (tubeState.benedict && tubeState.benedictHeated) count++;
+            if (tubeState.biuret) count++;
+            if (tubeState.sudan) count++;
+            return count;
+        }
+
+        // 실험 진행도 UI 업데이트 및 지목 버튼 잠금/해제
+        function updateExperimentUI() {
+            const count = getCompletedExperimentCount();
+            const minExp = getMinExperiments();
+            const progressEl = document.getElementById('experiment-progress');
+
+            if (progressEl) {
+                if (count >= minExp) {
+                    progressEl.innerText = `완료된 실험: ${count} / 4 (지목 가능!)`;
+                    progressEl.className = 'text-xs font-sans bg-emerald-950/60 px-2.5 py-1 rounded-full border border-emerald-500/60 text-emerald-300 font-bold';
+                } else {
+                    progressEl.innerText = `완료된 실험: ${count} / ${minExp} (최소 조건)`;
+                    progressEl.className = 'text-xs font-sans bg-slate-900 px-2.5 py-1 rounded-full border border-slate-600 text-amber-300 font-bold';
+                }
+            } else {
+                console.warn('[UI 경고] #experiment-progress 요소를 찾을 수 없습니다.');
+            }
+
+            // 모든 후보 지목 버튼 스타일 업데이트
+            const selectBtns = document.querySelectorAll('.select-candidate-btn');
+            selectBtns.forEach(btn => {
+                if (count >= minExp) {
+                    btn.classList.remove('opacity-50', 'bg-slate-600', 'text-slate-300', 'cursor-not-allowed');
+                    btn.classList.add('bg-amber-500', 'hover:bg-amber-400', 'text-slate-950');
+                    btn.innerHTML = '🔍 이 음식 지목';
+                } else {
+                    btn.classList.add('opacity-50', 'bg-slate-600', 'text-slate-300', 'cursor-not-allowed');
+                    btn.classList.remove('bg-amber-500', 'hover:bg-amber-400', 'text-slate-950');
+                    btn.innerHTML = `🔒 실험 ${minExp - count}회 더 필요`;
+                }
+            });
+        }
+
+        // DOM 요소가 존재할 때만 안전하게 텍스트/HTML/클래스를 변경하는 헬퍼 함수
+        function setElementText(id, text) {
+            const el = document.getElementById(id);
+            if (!el) {
+                console.warn(`[UI 경고] #${id} 요소를 찾을 수 없어 텍스트 업데이트를 건너뜁니다.`);
+                return null;
+            }
+            el.innerText = text;
+            return el;
+        }
+
+        function setElementHTML(id, html) {
+            const el = document.getElementById(id);
+            if (!el) {
+                console.warn(`[UI 경고] #${id} 요소를 찾을 수 없어 HTML 업데이트를 건너뜁니다.`);
+                return null;
+            }
+            el.innerHTML = html;
+            return el;
+        }
+
+        function setElementClass(id, className) {
+            const el = document.getElementById(id);
+            if (!el) {
+                console.warn(`[UI 경고] #${id} 요소를 찾을 수 없어 클래스 업데이트를 건너뜁니다.`);
+                return null;
+            }
+            el.className = className;
+            return el;
+        }
+
+        // 게임 초기화 함수 (DOMContentLoaded가 이미 끝난 환경에도 안전하게 대응)
+        function initGame() {
+            try {
+                setElementText('total-stages', STAGES.length);
+                loadStage(currentStageIdx);
+                setupDragAndDrop();
+            } catch (err) {
+                console.error('[초기화 오류]', err);
+            }
+        }
+
+        if (document.readyState === 'loading') {
+            window.addEventListener('DOMContentLoaded', initGame);
+        } else {
+            initGame();
+        }
+
+        function loadStage(idx) {
+            const stage = STAGES[idx];
+            if (!stage) {
+                console.error(`[스테이지 오류] 인덱스 ${idx}에 해당하는 스테이지 데이터가 없습니다.`);
+                return;
+            }
+
+            // 각 UI 요소가 존재하는지 확인한 뒤 안전하게 갱신 (null 참조 TypeError 방지)
+            setElementText('stage-num', stage.id);
+            setElementText('total-stages', STAGES.length);
+            setElementText('case-id', String(stage.id).padStart(2, '0'));
+            setElementText('client-dialogue', stage.dialogue);
+            setElementText('heart-count', hearts);
+
+            // 난이도 배지 업데이트
+            const badgeEl = setElementText('difficulty-badge', stage.level);
+            if (badgeEl) {
+                badgeEl.className = `inline-block text-xs px-2.5 py-0.5 rounded-full border font-bold ${stage.badgeClass}`;
+            }
+
+            // 단계별 수사 수칙 안내 업데이트
+            if (!stage.showTags) {
+                setElementClass('rule-box', 'bg-purple-950/50 border border-purple-400/50 rounded-lg p-2 text-xs text-purple-200 flex items-center gap-2');
+                setElementHTML('rule-text', `<b>블라인드 수사 수칙:</b> 후보의 영양소 표기가 숨겨집니다! <b>${stage.minExp}가지 실험을 모두 완료</b>하고 상식으로 추론하세요!`);
+            } else {
+                setElementClass('rule-box', 'bg-amber-950/40 border border-amber-500/30 rounded-lg p-2 text-xs text-amber-200 flex items-center gap-2');
+                setElementHTML('rule-text', `<b>수사 수칙:</b> <b>최소 ${stage.minExp}가지 이상의 실험</b>을 완료해야 용의 요리를 지목할 수 있습니다! (베네딕트는 가열 필수)`);
+            }
+            
+            // 상태 리셋
+            tubeState = {
+                iodine: false,
+                benedict: false,
+                benedictHeated: false,
+                biuret: false,
+                sudan: false
+            };
+            selectedCandidate = null;
+            selectedReagent = null;
+            eliminatedCandidates.clear();
+
+            updateShelfSelectionUI();
+            resetTubesVisual();
+            renderCandidates(stage);
+            updateExperimentUI();
+        }
+
+        // 4구 플레이트 시약 웅덩이·착색·가열 연출 및 음식 시료 초기화
+        function resetTubesVisual() {
+            const stage = STAGES[currentStageIdx];
+            const defaultStatusClass = 'text-[11px] md:text-xs text-slate-200 bg-slate-800 border border-slate-600 px-2.5 py-0.5 rounded-full mt-2.5 font-bold min-h-[24px] flex items-center justify-center text-center shadow-sm';
+            const plates = ['iodine', 'benedict', 'biuret', 'sudan'];
+
+            plates.forEach(id => {
+                const puddle = document.getElementById(`liquid-${id}`);
+                if (puddle) {
+                    puddle.style.transform = 'translate(-50%, -50%) scale(0)';
+                    puddle.style.opacity = '0';
+                    puddle.style.backgroundColor = 'transparent';
+                }
+
+                const stain = document.getElementById(`food-stain-${id}`);
+                if (stain) {
+                    stain.style.opacity = '0';
+                    stain.style.backgroundColor = 'transparent';
+                }
+
+                const ripple = document.getElementById(`ripple-${id}`);
+                if (ripple) {
+                    ripple.classList.remove('active');
+                }
+
+                const sampleEl = document.getElementById(`food-sample-${id}`);
+                if (sampleEl && stage) {
+                    sampleEl.innerHTML = getFoodSampleSVG(stage.id);
+                }
+
+                const statusEl = setElementText(`status-${id}`, '미반응');
+                if (statusEl) {
+                    statusEl.className = defaultStatusClass;
+                }
+            });
+
+            const bubbleContainer = document.getElementById('bubble-container');
+            if (bubbleContainer) bubbleContainer.classList.add('hidden');
+
+            const heaterRing = document.getElementById('heater-ring');
+            if (heaterRing) heaterRing.classList.add('hidden');
+
+            const heatBtn = document.getElementById('heat-btn');
+            if (heatBtn) heatBtn.disabled = false;
+            setElementText('heat-btn-text', '가열하기');
+        }
+
+        // --- 스포이트 드래그 앤 드롭 & 터치 선택 겸용 핸들러 (PC/모바일 호환) ---
+        let activeReagent = null;
+        let dragGhostEl = null;
+        let dragGhostInnerEl = null;
+        let activeSourceEl = null;
+        let dragStartX = 0;
+        let dragStartY = 0;
+        let hasDragged = false;
+
+        function setupDragAndDrop() {
+            dragGhostEl = document.getElementById('drag-ghost');
+            dragGhostInnerEl = document.getElementById('drag-ghost-inner');
+
+            document.querySelectorAll('.reagent-item').forEach(item => {
+                item.addEventListener('pointerdown', handlePointerDown);
+            });
+
+            // 터치/클릭으로 스포이트를 선택한 뒤 플레이트 음식을 눌러 떨어뜨리기 지원
+            document.querySelectorAll('.plate-dropzone').forEach(zone => {
+                zone.addEventListener('click', (e) => {
+                    if (e.target.closest('button')) return;
+                    const plateType = zone.getAttribute('data-plate');
+
+                    if (!selectedReagent) {
+                        updateShelfSelectionUI('먼저 위 선반에서 스포이트를 선택하거나 드래그하세요!');
+                        playSound('click');
+                        return;
+                    }
+
+                    processDropOnPlate(zone, selectedReagent, plateType);
+                });
+            });
+        }
+
+        function handlePointerDown(e) {
+            e.preventDefault();
+            activeReagent = e.currentTarget.getAttribute('data-reagent');
+            activeSourceEl = e.currentTarget;
+            dragStartX = e.clientX;
+            dragStartY = e.clientY;
+            hasDragged = false;
+
+            window.addEventListener('pointermove', handlePointerMove);
+            window.addEventListener('pointerup', handlePointerUp);
+            window.addEventListener('pointercancel', cleanupDrag);
+        }
+
+        function handlePointerMove(e) {
+            if (!activeReagent) return;
+
+            const dist = Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY);
+            if (!hasDragged && dist > 6) {
+                hasDragged = true;
+                if (dragGhostInnerEl) {
+                    dragGhostInnerEl.innerHTML = getDropperSVG(activeReagent, true);
+                }
+                if (dragGhostEl) {
+                    dragGhostEl.classList.remove('hidden');
+                }
+                if (activeSourceEl) {
+                    activeSourceEl.classList.add('dragging-active');
+                }
+            }
+
+            if (!hasDragged) return;
+
+            updateGhostPosition(e.clientX, e.clientY);
+
+            // 커서 아래의 플레이트 홈 강조
+            document.querySelectorAll('.plate-dropzone').forEach(zone => {
+                const rect = zone.getBoundingClientRect();
+                const isInside = e.clientX >= rect.left && e.clientX <= rect.right &&
+                                 e.clientY >= rect.top && e.clientY <= rect.bottom;
+                zone.classList.toggle('plate-hover', isInside);
+            });
+        }
+
+        function handlePointerUp(e) {
+            if (!activeReagent) return;
+
+            if (hasDragged) {
+                let targetZone = null;
+                document.querySelectorAll('.plate-dropzone').forEach(zone => {
+                    const rect = zone.getBoundingClientRect();
+                    if (e.clientX >= rect.left && e.clientX <= rect.right &&
+                        e.clientY >= rect.top && e.clientY <= rect.bottom) {
+                        targetZone = zone;
+                    }
+                    zone.classList.remove('plate-hover');
+                });
+
+                if (targetZone) {
+                    const targetPlateType = targetZone.getAttribute('data-plate');
+                    processDropOnPlate(targetZone, activeReagent, targetPlateType);
+                }
+            } else {
+                // 짧은 클릭/터치: 스포이트 선택 토글
+                playSound('click');
+                selectedReagent = (selectedReagent === activeReagent) ? null : activeReagent;
+                updateShelfSelectionUI();
+            }
+
+            cleanupDrag();
+        }
+
+        function cleanupDrag() {
+            if (dragGhostEl) dragGhostEl.classList.add('hidden');
+            document.querySelectorAll('.reagent-item').forEach(el => el.classList.remove('dragging-active'));
+            document.querySelectorAll('.plate-dropzone').forEach(zone => zone.classList.remove('plate-hover'));
+            activeReagent = null;
+            activeSourceEl = null;
+            hasDragged = false;
+
+            window.removeEventListener('pointermove', handlePointerMove);
+            window.removeEventListener('pointerup', handlePointerUp);
+            window.removeEventListener('pointercancel', cleanupDrag);
+        }
+
+        // 선택한 스포이트가 해당 플레이트에 맞는지 검사하고 낙하 연출 실행
+        function processDropOnPlate(targetZone, reagentType, targetPlateType) {
+            if (reagentType === targetPlateType) {
+                triggerDropAnimation(targetZone, reagentType);
+                applyReagent(reagentType);
+                selectedReagent = null;
+                updateShelfSelectionUI();
+            } else {
+                playSound('wrong');
+                openModal("⚠️ 스포이트 투입 오류", `이 플레이트는 <b>${getReagentName(targetPlateType)}</b> 검출 전용입니다!<br>올바른 플레이트의 음식 위에 떨어뜨려 주세요.`, "알겠습니다");
+            }
+        }
+
+        function updateGhostPosition(x, y) {
+            if (!dragGhostEl) return;
+            dragGhostEl.style.left = `${x}px`;
+            dragGhostEl.style.top = `${y}px`;
+        }
+
+        function getReagentName(type) {
+            switch(type) {
+                case 'iodine': return '아이오딘';
+                case 'benedict': return '베네딕트';
+                case 'biuret': return '뷰렛 용액';
+                case 'sudan': return '수단 Ⅲ';
+                default: return '';
+            }
+        }
+
+        // 플레이트 위 음식에 스포이트로 물방울을 떨어뜨리고 파문을 일으키는 애니메이션
+        function triggerDropAnimation(plateZoneEl, reagentType) {
+            const slot = plateZoneEl.querySelector('.dropper-slot');
+            const theme = REAGENT_THEMES[reagentType] || REAGENT_THEMES.iodine;
+            if (!slot) return;
+
+            // 스포이트 등장 및 짜기 모션
+            const dropper = document.createElement('div');
+            dropper.className = 'active-dropper-anim';
+            dropper.innerHTML = getDropperSVG(reagentType, false);
+            slot.appendChild(dropper);
+
+            // 두 방울을 연속으로 떨어뜨려 실험 손맛 강화
+            [180, 340].forEach((delay, idx) => {
+                setTimeout(() => {
+                    const drop = document.createElement('div');
+                    drop.className = 'droplet-anim';
+                    drop.style.backgroundColor = theme.drop;
+                    slot.appendChild(drop);
+
+                    // 두 번째 방울이 음식에 닿는 시점에 파문 연출
+                    if (idx === 0) {
+                        setTimeout(() => {
+                            const ripple = document.getElementById(`ripple-${reagentType}`);
+                            if (ripple) {
+                                ripple.style.borderColor = theme.collar;
+                                ripple.classList.remove('active');
+                                void ripple.offsetWidth; // 리플 애니메이션 재시작
+                                ripple.classList.add('active');
+                            }
+                        }, 270);
+                    }
+
+                    setTimeout(() => drop.remove(), 420);
+                }, delay);
+            });
+
+            setTimeout(() => dropper.remove(), 860);
+        }
+
+        // 플레이트 시료에 시약 반응 적용 함수
+        function applyReagent(type) {
+            playSound('drop');
+            const targetStageIdx = currentStageIdx;
+            const currentStage = STAGES[targetStageIdx];
+            const hasNutrient = (nutr) => currentStage.nutrients.includes(nutr);
+
+            // 상태는 즉시 기록하여 빠른 연속 클릭에도 판정 누락 방지
+            if (type === 'iodine') tubeState.iodine = true;
+            if (type === 'benedict') {
+                tubeState.benedict = true;
+                tubeState.benedictHeated = false;
+                const bubbleContainer = document.getElementById('bubble-container');
+                const heaterRing = document.getElementById('heater-ring');
+                const heatBtn = document.getElementById('heat-btn');
+                if (bubbleContainer) bubbleContainer.classList.add('hidden');
+                if (heaterRing) heaterRing.classList.add('hidden');
+                if (heatBtn) heatBtn.disabled = false;
+                setElementText('heat-btn-text', '가열하기');
+            }
+            if (type === 'biuret') tubeState.biuret = true;
+            if (type === 'sudan') tubeState.sudan = true;
+
+            updateExperimentUI();
+
+            // 물방울이 음식에 닿는 순간 웅덩이 확산 및 색 변화 표시
+            setTimeout(() => {
+                if (currentStageIdx !== targetStageIdx) return;
+
+                const puddle = document.getElementById(`liquid-${type}`);
+                const stain = document.getElementById(`food-stain-${type}`);
+                const status = document.getElementById(`status-${type}`);
+                if (!puddle || !status) return;
+
+                puddle.style.transform = 'translate(-50%, -50%) scale(1)';
+                puddle.style.opacity = '0.9';
+
+                const applyVisual = (puddleColor, stainColor, stainOpacity, text, statusColorClass) => {
+                    puddle.style.backgroundColor = puddleColor;
+                    if (stain) {
+                        stain.style.backgroundColor = stainColor;
+                        stain.style.opacity = stainOpacity;
+                    }
+                    status.innerText = text;
+                    status.className = `text-[11px] md:text-xs bg-slate-800 border px-2.5 py-0.5 rounded-full mt-2.5 font-bold min-h-[24px] flex items-center justify-center text-center shadow-sm ${statusColorClass}`;
+                };
+
+                if (type === 'iodine') {
+                    if (hasNutrient('starch')) {
+                        applyVisual('#1e1b4b', '#1e1b4b', '0.78', '청람색 (녹말 O)', 'text-indigo-300 border-indigo-400/70');
+                    } else {
+                        applyVisual('#eab308', '#d97706', '0.35', '황갈색 (녹말 X)', 'text-amber-300 border-amber-400/70');
+                    }
+                } else if (type === 'benedict') {
+                    applyVisual('#2563eb', '#2563eb', '0.32', '파란색 (🔥가열 필요!)', 'text-sky-300 border-sky-400/70');
+                } else if (type === 'biuret') {
+                    if (hasNutrient('protein')) {
+                        applyVisual('#9333ea', '#7e22ce', '0.62', '보라색 (단백질 O)', 'text-purple-300 border-purple-400/70');
+                    } else {
+                        applyVisual('#93c5fd', '#60a5fa', '0.28', '연푸른색 (단백질 X)', 'text-slate-200 border-slate-500');
+                    }
+                } else if (type === 'sudan') {
+                    if (hasNutrient('fat')) {
+                        applyVisual('#ef4444', '#dc2626', '0.62', '선홍색 (지방 O)', 'text-rose-300 border-rose-400/70');
+                    } else {
+                        applyVisual('#fda4af', '#fb7185', '0.25', '옅은 핑크 (지방 X)', 'text-slate-200 border-slate-500');
+                    }
+                }
+            }, 340);
+        }
+
+        // 베네딕트 플레이트 가열하기 함수
+        function heatBenedict() {
+            if (!tubeState.benedict) {
+                openModal("⚠️ 실험 오류!", "베네딕트 스포이트로 플레이트의 음식 위에 시약을 먼저 떨어뜨린 후에 가열해야 합니다!", "💧 스포이트 사용하러 가기");
+                playSound('wrong');
+                return;
+            }
+
+            playSound('boil');
+            const targetStageIdx = currentStageIdx;
+            const currentStage = STAGES[targetStageIdx];
+            const hasGlucose = currentStage.nutrients.includes('glucose');
+            const puddle = document.getElementById('liquid-benedict');
+            const stain = document.getElementById('food-stain-benedict');
+            const status = document.getElementById('status-benedict');
+            const heatBtn = document.getElementById('heat-btn');
+
+            const bubbleContainer = document.getElementById('bubble-container');
+            const heaterRing = document.getElementById('heater-ring');
+            if (bubbleContainer) bubbleContainer.classList.remove('hidden');
+            if (heaterRing) heaterRing.classList.remove('hidden');
+            if (heatBtn) heatBtn.disabled = true;
+            setElementText('heat-btn-text', '가열 중...');
+
+            tubeState.benedictHeated = true;
+
+            setTimeout(() => {
+                if (currentStageIdx !== targetStageIdx) return;
+
+                if (hasGlucose) {
+                    if (puddle) puddle.style.backgroundColor = '#ea580c';
+                    if (stain) {
+                        stain.style.backgroundColor = '#c2410c';
+                        stain.style.opacity = '0.68';
+                    }
+                    if (status) {
+                        status.innerText = '황적색 (포도당 O)';
+                        status.className = 'text-[11px] md:text-xs bg-slate-800 border border-orange-400/70 text-orange-300 px-2.5 py-0.5 rounded-full mt-2.5 font-bold min-h-[24px] flex items-center justify-center text-center shadow-sm';
+                    }
+                } else {
+                    if (puddle) puddle.style.backgroundColor = '#2563eb';
+                    if (stain) {
+                        stain.style.backgroundColor = '#2563eb';
+                        stain.style.opacity = '0.32';
+                    }
+                    if (status) {
+                        status.innerText = '파란색 유지 (포도당 X)';
+                        status.className = 'text-[11px] md:text-xs bg-slate-800 border border-sky-400/70 text-sky-300 px-2.5 py-0.5 rounded-full mt-2.5 font-bold min-h-[24px] flex items-center justify-center text-center shadow-sm';
+                    }
+                }
+
+                if (heatBtn) heatBtn.disabled = false;
+                setElementText('heat-btn-text', '가열 완료!');
+                // 가열 반응 완료 후 실험 진행 횟수 및 지목 버튼 상태 업데이트
+                updateExperimentUI();
+            }, 600);
+        }
+
+        // 후보 카드 렌더링 (6개 무작위 배치 + 블라인드 모드 대응)
+        function renderCandidates(stage) {
+            const container = document.getElementById('candidate-grid');
+            container.innerHTML = '';
+
+            const shuffledCandidates = shuffleArray(stage.candidates);
+            shuffledCandidates.forEach((cand, index) => {
+                const card = document.createElement('div');
+                card.id = `cand-card-${index}`;
+                card.className = `bg-slate-700/80 border-2 border-slate-600 rounded-xl p-3 flex flex-col justify-between items-center relative transition duration-200 hover:border-amber-400`;
+                
+                // 블라인드 모드(7~8스테이지)에서는 영양소 태그를 숨김
+                const nutrientTags = stage.showTags
+                    ? cand.nutrients.map(n => 
+                        `<span class="bg-slate-900/60 text-slate-300 text-[10px] px-1.5 py-0.5 rounded border border-slate-600">${n}</span>`
+                      ).join(' ')
+                    : `<span class="bg-purple-950/80 text-purple-300 text-[10px] px-2 py-0.5 rounded border border-purple-500/40 font-bold">❓ 성분 비공개 (직접 추론)</span>`;
+
+                card.innerHTML = `
+                    <button onclick="toggleEliminate(event, ${index})" class="absolute top-1.5 right-1.5 text-xs bg-slate-800 hover:bg-rose-900/60 text-rose-400 border border-slate-600 w-6 h-6 rounded-full flex items-center justify-center font-bold z-10" title="후보에서 제외">
+                        ✕
+                    </button>
+                    <div class="text-3xl md:text-4xl my-1 pointer-events-none">${cand.emoji}</div>
+                    <div class="font-jua text-base md:text-lg text-slate-100 text-center pointer-events-none">${cand.name}</div>
+                    <div class="flex flex-wrap gap-1 justify-center my-1.5 pointer-events-none">
+                        ${nutrientTags}
+                    </div>
+                    <button onclick="selectCandidate('${cand.name}')" class="select-candidate-btn w-full mt-1 font-jua text-xs md:text-sm py-1.5 rounded-lg transition shadow">
+                        🔒 실험 ${stage.minExp}회 더 필요
+                    </button>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        // 후보 소거 기능 (X 버튼)
+        function toggleEliminate(event, index) {
+            event.stopPropagation();
+            playSound('click');
+            const card = document.getElementById(`cand-card-${index}`);
+            if (eliminatedCandidates.has(index)) {
+                eliminatedCandidates.delete(index);
+                card.classList.remove('eliminated');
+            } else {
+                eliminatedCandidates.add(index);
+                card.classList.add('eliminated');
+            }
+        }
+
+        // 최종 선택 및 제출
+        function selectCandidate(dishName) {
+            const completedCount = getCompletedExperimentCount();
+            const currentStage = STAGES[currentStageIdx];
+            const minExp = getMinExperiments();
+            
+            // 단계별 최소 실험 완료 전에는 지목 차단
+            if (completedCount < minExp) {
+                playSound('wrong');
+                openModal(
+                    "🔒 과학적 증거 부족!",
+                    `찍어서 맞출 수는 없습니다!<br>이 스테이지는 <b>최소 ${minExp}가지 이상의 지시약 실험</b>을 완료한 뒤에 음식을 지목할 수 있습니다.<br><br><span class="text-xs text-amber-300">*베네딕트 용액은 <b>가열하기 버튼</b>까지 눌러야 완료로 인정됩니다.</span>`,
+                    "실험 계속하기"
+                );
+                return;
+            }
+
+            playSound('click');
+
+            if (dishName === currentStage.target) {
+                // 정답!
+                playSound('correct');
+                const earned = currentStage.points || 200;
+                score += earned;
+                document.getElementById('score-val').innerText = score;
+
+                // 정답 음식의 실제 성분 요약 표시
+                const targetInfo = currentStage.candidates.find(c => c.name === currentStage.target);
+                const nutrientList = targetInfo ? targetInfo.nutrients.join(', ') : '';
+
+                if (currentStageIdx < STAGES.length - 1) {
+                    openModal(
+                        "🎉 감식 성공!",
+                        `<div class="text-4xl mb-2">${targetInfo ? targetInfo.emoji : '🍽️'}</div>` +
+                        `정답입니다! 타버린 음식의 정체는 <b>[${currentStage.target}]</b> 이었습니다!<br>` +
+                        `<div class="mt-3 bg-slate-900/80 border border-slate-700 rounded-lg p-2.5 text-xs md:text-sm text-emerald-300">` +
+                        `<b>포함 영양소:</b> ${nutrientList}<br>` +
+                        `<b>획득 점수:</b> +${earned}점` +
+                        `</div>`,
+                        "다음 사건 해결하기",
+                        () => {
+                            currentStageIdx++;
+                            loadStage(currentStageIdx);
+                        }
+                    );
+                } else {
+                    openModal(
+                        "🏆 전설의 감식관 승급!",
+                        `<div class="text-4xl mb-2">${targetInfo ? targetInfo.emoji : '👑'}</div>` +
+                        `축하합니다! 블라인드 최종 보스 <b>[${currentStage.target}]</b>까지 총 ${STAGES.length}개의 사건을 모두 해결했습니다!<br>` +
+                        `<div class="mt-3 bg-slate-900/80 border border-amber-500/40 rounded-lg p-2.5 text-xs md:text-sm text-amber-300">` +
+                        `<b>최종 보스 성분:</b> ${nutrientList}<br>` +
+                        `<b>최종 점수: ${score}점</b>` +
+                        `</div><br>당신을 대한민국 일등 과학 수사관으로 인정합니다!`,
+                        "처음부터 다시 시작",
+                        () => {
+                            currentStageIdx = 0;
+                            score = 0;
+                            hearts = 3;
+                            document.getElementById('score-val').innerText = score;
+                            loadStage(0);
+                        }
+                    );
+                }
+            } else {
+                // 오답!
+                playSound('wrong');
+                hearts--;
+                document.getElementById('heart-count').innerText = hearts;
+
+                const blindHint = !currentStage.showTags
+                    ? `<br><span class="text-xs text-purple-300">💡 블라인드 힌트: 지목한 음식에 실제로 어떤 영양소가 들어 있는지 다시 떠올려 보세요!</span>`
+                    : '';
+
+                if (hearts > 0) {
+                    openModal(
+                        "❌ 추리 실패!",
+                        `아쉽습니다! <b>[${dishName}]</b>은(는) 의뢰인이 가져온 요리가 아닙니다.<br>지시약 색깔 변화를 다시 확인해보세요! (남은 하트: ${hearts}개)${blindHint}`,
+                        "다시 시도하기"
+                    );
+                } else {
+                    openModal(
+                        "💔 수사 일시 중단",
+                        `하트를 모두 소비하였습니다!<br>이 사건(STAGE ${currentStage.id})의 의뢰를 해결하지 못했습니다.<br><br><b>💡 하트가 충전되었으니 실패한 라운드부터 다시 도전하세요!</b>`,
+                        "이 라운드 재도전",
+                        () => {
+                            hearts = 3;
+                            loadStage(currentStageIdx);
+                        }
+                    );
+                }
+            }
+        }
+
+        // 커스텀 모달 제어
+        let modalCallback = null;
+
+        function openModal(title, contentHtml, btnText = "확인", callback = null) {
+            document.getElementById('modal-title').innerHTML = title;
+            document.getElementById('modal-body').innerHTML = contentHtml;
+            document.getElementById('modal-btn').innerText = btnText;
+            modalCallback = callback;
+
+            const modal = document.getElementById('modal-container');
+            modal.classList.remove('hidden');
+        }
+
+        function closeModal() {
+            playSound('click');
+            const modal = document.getElementById('modal-container');
+            modal.classList.add('hidden');
+            if (modalCallback) {
+                modalCallback();
+                modalCallback = null;
+            }
+        }
+
+        // 힌트 노트 모달
+        function openHintModal() {
+            playSound('click');
+            const hintHtml = `
+                <div class="text-left space-y-3 text-xs md:text-sm">
+                    <div class="bg-slate-900 p-2.5 rounded-lg border border-slate-700">
+                        <span class="font-bold text-amber-300">🌾 녹말 검출:</span><br>
+                        아이오딘-아이오딘화 칼륨 용액 → <span class="text-indigo-400 font-bold">청람색</span>
+                    </div>
+                    <div class="bg-slate-900 p-2.5 rounded-lg border border-slate-700">
+                        <span class="font-bold text-amber-300">🍬 포도당 검출:</span><br>
+                        베네딕트 용액 + <span class="text-rose-400 font-bold">가열(필수!)</span> → <span class="text-orange-400 font-bold">황적색</span><br>
+                        <span class="text-slate-400 text-[11px]">*가열하지 않으면 계속 파란색 유지!</span>
+                    </div>
+                    <div class="bg-slate-900 p-2.5 rounded-lg border border-slate-700">
+                        <span class="font-bold text-amber-300">🥩 단백질 검출:</span><br>
+                        뷰렛 용액 → <span class="text-purple-400 font-bold">보라색</span>
+                    </div>
+                    <div class="bg-slate-900 p-2.5 rounded-lg border border-slate-700">
+                        <span class="font-bold text-amber-300">🥑 지방 검출:</span><br>
+                        수단 Ⅲ 용액 → <span class="text-red-400 font-bold">선홍색</span>
+                    </div>
+                </div>
+            `;
+            openModal("📋 감식반 핵심 비밀 노트", hintHtml, "노트 닫기");
+        }
+    </script>
+</body>
+</html>
